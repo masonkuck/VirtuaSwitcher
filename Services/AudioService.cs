@@ -5,13 +5,24 @@ namespace VirtuaSwitcher.Services;
 
 public class AudioService
 {
-    private readonly CoreAudioController _controller = new();
+    // NOTE: We deliberately do NOT hold a long-lived CoreAudioController.
+    //
+    // A persistent controller subscribes to system audio-endpoint notifications and
+    // tracks every application's audio session in the background. AudioSwitcher 3.0.3
+    // leaks references through that session/notification machinery, so a controller
+    // kept alive for the whole process slowly accumulates memory (tens of GB over days
+    // of normal desktop session churn).
+    //
+    // Instead we construct one per operation inside a `using` so it lives for only a
+    // few milliseconds. These operations are rare (opening Settings, applying a preset)
+    // and latency-tolerant, so the per-call enumeration cost is acceptable.
 
     public List<(string Id, string Name)> GetPlaybackDevices()
     {
         try
         {
-            return _controller
+            using var controller = new CoreAudioController();
+            return controller
                 .GetPlaybackDevices(DeviceState.Active)
                 .OrderBy(d => d.FullName)
                 .Select(d => (d.Id.ToString(), d.FullName))
@@ -27,7 +38,8 @@ public class AudioService
     {
         try
         {
-            return _controller.DefaultPlaybackDevice?.Id.ToString();
+            using var controller = new CoreAudioController();
+            return controller.DefaultPlaybackDevice?.Id.ToString();
         }
         catch
         {
@@ -39,7 +51,8 @@ public class AudioService
     {
         try
         {
-            var device = _controller.GetPlaybackDevices(DeviceState.Active)
+            using var controller = new CoreAudioController();
+            var device = controller.GetPlaybackDevices(DeviceState.Active)
                 .FirstOrDefault(d => d.Id.ToString() == deviceId);
 
             if (device is null)
