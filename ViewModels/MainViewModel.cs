@@ -13,6 +13,9 @@ public partial class MainViewModel : ObservableObject
     private readonly SettingsService _settingsService;
     private readonly StartupService _startupService;
     private readonly HotkeyService _hotkeyService;
+    private readonly DisplayWatchService _displayWatchService;
+
+    private Guid? _lastAppliedPresetId;
 
     public ObservableCollection<PresetViewModel> Presets { get; } = [];
 
@@ -21,6 +24,9 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _launchOnStartup;
+
+    [ObservableProperty]
+    private bool _autoRestoreEnabled;
 
     [ObservableProperty]
     private string? _statusMessage;
@@ -32,19 +38,27 @@ public partial class MainViewModel : ObservableObject
         AudioService audioService,
         SettingsService settingsService,
         StartupService startupService,
-        HotkeyService hotkeyService)
+        HotkeyService hotkeyService,
+        DisplayWatchService displayWatchService)
     {
         _displayService = displayService;
         _audioService = audioService;
         _settingsService = settingsService;
         _startupService = startupService;
         _hotkeyService = hotkeyService;
+        _displayWatchService = displayWatchService;
 
         var settings = _settingsService.Load();
         foreach (var preset in settings.Presets)
             Presets.Add(WirePreset(new PresetViewModel(preset, _displayService, _audioService)));
 
         LaunchOnStartup = _startupService.IsEnabled();
+
+        // Restore auto-restore configuration and point the watcher at the remembered current preset.
+        _lastAppliedPresetId = settings.LastAppliedPresetId;
+        AutoRestoreEnabled = settings.AutoRestoreEnabled; // fires OnAutoRestoreEnabledChanged → sets Enabled
+        _displayWatchService.TargetPreset = Presets
+            .FirstOrDefault(p => p.Id == _lastAppliedPresetId)?.GetModel();
     }
 
     [RelayCommand]
@@ -68,6 +82,13 @@ public partial class MainViewModel : ObservableObject
         if (SelectedPreset == vm)
             SelectedPreset = Presets.LastOrDefault();
 
+        // If the current (auto-restore) preset was deleted, forget it so we don't re-apply a stale config.
+        if (_lastAppliedPresetId == vm.Id)
+        {
+            _lastAppliedPresetId = null;
+            _displayWatchService.TargetPreset = null;
+        }
+
         Save();
         RehookHotkeys();
         PresetsChanged?.Invoke();
@@ -80,13 +101,20 @@ public partial class MainViewModel : ObservableObject
         if (vm is null) return;
 
         var model = vm.GetModel();
-        var error = _displayService.ApplyPreset(model);
+        var displayError = _displayService.ApplyPreset(model);
+        var error = displayError;
 
-        if (error is null && model.AudioDeviceId is not null)
+        if (displayError is null)
         {
-            // Wait for Windows to bring the display online and register its audio endpoint
-            await Task.Delay(1500);
-            error = _audioService.SetDefaultPlaybackDevice(model.AudioDeviceId);
+            // This is now the "current" preset — remember it so auto-restore re-applies it.
+            SetCurrentPreset(vm);
+
+            if (model.AudioDeviceId is not null)
+            {
+                // Wait for Windows to bring the display online and register its audio endpoint
+                await Task.Delay(1500);
+                error = _audioService.SetDefaultPlaybackDevice(model.AudioDeviceId);
+            }
         }
 
         StatusMessage = error ?? $"Applied preset \"{vm.Name}\".";
@@ -113,6 +141,20 @@ public partial class MainViewModel : ObservableObject
         else       _startupService.Disable();
     }
 
+    partial void OnAutoRestoreEnabledChanged(bool value)
+    {
+        _displayWatchService.Enabled = value;
+        Save();
+    }
+
+    /// <summary>Records the most recently applied preset and points the watcher at it.</summary>
+    private void SetCurrentPreset(PresetViewModel vm)
+    {
+        _lastAppliedPresetId = vm.Id;
+        _displayWatchService.TargetPreset = vm.GetModel();
+        Save();
+    }
+
     public void RehookHotkeys()
     {
         var warnings = _hotkeyService.RegisterPresetHotkeys(Presets.Select(p => p.GetModel()));
@@ -131,6 +173,8 @@ public partial class MainViewModel : ObservableObject
         var settings = new AppSettings
         {
             LaunchOnStartup = LaunchOnStartup,
+            AutoRestoreEnabled = AutoRestoreEnabled,
+            LastAppliedPresetId = _lastAppliedPresetId,
             Presets = [..Presets.Select(p => p.GetModel())]
         };
         _settingsService.Save(settings);

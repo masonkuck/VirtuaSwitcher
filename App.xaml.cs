@@ -47,6 +47,7 @@ public partial class App : System.Windows.Application
                 services.AddSingleton<AudioService>();
                 services.AddSingleton<StartupService>();
                 services.AddSingleton<HotkeyService>();
+                services.AddSingleton<DisplayWatchService>();
                 services.AddSingleton<MainViewModel>();
                 services.AddSingleton<MainWindow>();
             })
@@ -78,6 +79,15 @@ public partial class App : System.Windows.Application
 
         // Rebuild tray menu when presets change
         _mainViewModel.PresetsChanged += BuildContextMenu;
+
+        // Surface auto-restore activity and start watching for display-topology changes
+        var displayWatchService = _host.Services.GetRequiredService<DisplayWatchService>();
+        displayWatchService.StatusReported += message =>
+        {
+            _mainViewModel.StatusMessage = message;
+            ShowBalloon(message);
+        };
+        displayWatchService.Start();
 
         // Build tray icon
         BuildTrayIcon();
