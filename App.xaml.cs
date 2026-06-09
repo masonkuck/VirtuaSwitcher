@@ -153,7 +153,12 @@ public partial class App : System.Windows.Application
         exitItem.Click += (_, _) => Shutdown();
         menu.Items.Add(exitItem);
 
+        // Dispose the previous menu (and its items) before swapping — ContextMenuStrip
+        // and ToolStripMenuItem are IDisposable and hold native handles. This rebuilds
+        // on every PresetsChanged, so failing to dispose leaks a menu per change.
+        var previous = _notifyIcon.ContextMenuStrip;
         _notifyIcon.ContextMenuStrip = menu;
+        previous?.Dispose();
     }
 
     private void ShowSettingsWindow()
