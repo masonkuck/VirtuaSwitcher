@@ -63,9 +63,14 @@ public class DisplayService
         IntPtr modePtr = StructsToHGlobal(modes, modeSize);
         try
         {
+            // SDC_SAVE_TO_DATABASE persists this layout in Windows' display database.
+            // Without it, the change is temporary: the next time Windows re-reads the
+            // database (a game leaving exclusive fullscreen, a monitor waking or
+            // re-handshaking, sleep/resume), it restores the old saved layout.
             uint applyFlags = CcdNative.SDC_APPLY
                             | CcdNative.SDC_USE_SUPPLIED_DISPLAY_CONFIG
-                            | CcdNative.SDC_ALLOW_CHANGES;
+                            | CcdNative.SDC_ALLOW_CHANGES
+                            | CcdNative.SDC_SAVE_TO_DATABASE;
 
             int result = CcdNative.SetDisplayConfig(
                 (uint)paths.Length, pathPtr,
