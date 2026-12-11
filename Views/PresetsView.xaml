@@ -280,7 +280,8 @@
                                                   ItemsSource="{Binding AudioDevices}"
                                                   SelectedItem="{Binding SelectedAudioDevice}"
                                                   DisplayMemberPath="DisplayName"
-                                                  DropDownOpened="AudioCombo_DropDownOpened"/>
+                                                  DropDownOpened="AudioCombo_DropDownOpened"
+                                                  SelectionChanged="AudioCombo_SelectionChanged"/>
                                         <Button Grid.Column="1" Style="{StaticResource OutlineButton}" Margin="8,0,0,0"
                                                 Width="38" Height="38" Padding="0"
                                                 Command="{Binding RefreshAudioDevicesCommand}"

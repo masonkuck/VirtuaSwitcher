@@ -53,7 +53,8 @@
                 </StackPanel>
 
                 <!-- Save status chip -->
-                <Grid Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0">
+                <Grid x:Name="SaveChip" Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0"
+                      AutomationProperties.LiveSetting="Polite">
                     <StackPanel Orientation="Horizontal" Height="32" Margin="12,0"
                                 Visibility="{Binding SaveStatus, Converter={StaticResource EqualsToVisibilityConverter}, ConverterParameter=Saving}">
                         <Ellipse Width="8" Height="8" Fill="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
@@ -101,7 +102,8 @@
         </Border>
 
         <!-- ======= Status line: apply results, hotkey conflicts, reset progress ======= -->
-        <Border Grid.Row="1" Padding="20,0,12,0" MinHeight="40" BorderThickness="0,0,0,1"
+        <Border x:Name="StatusStrip" Grid.Row="1" Padding="20,0,12,0" MinHeight="40" BorderThickness="0,0,0,1"
+                AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding StatusMessage}"
                 Visibility="{Binding StatusMessage, Converter={StaticResource NotNullToVisibilityConverter}}">
             <Border.Style>
                 <Style TargetType="Border">

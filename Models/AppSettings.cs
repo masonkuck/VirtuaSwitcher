@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 namespace VirtuaSwitcher.Models;
 
 public class AppSettings
@@ -21,6 +22,8 @@ public class AppSettings
     // Added in 2.0. Older settings files don't have these and load with the defaults below.
 
     /// <summary>System follows the Windows app theme.</summary>
+    // On the property, not the enum: converters in the serializer options win over a type-level attribute.
+    [JsonConverter(typeof(AppThemeJsonConverter))]
     public AppTheme Theme { get; set; } = AppTheme.System;
 
     /// <summary>

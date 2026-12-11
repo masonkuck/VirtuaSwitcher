@@ -166,22 +166,41 @@ internal sealed class TrayHeaderItem : ToolStripLabel
 {
     private readonly string _current;
     private readonly TrayPalette _palette;
-    private readonly Font _titleFont = new("Segoe UI Semibold", 9f);
-    private readonly Font _lineFont = new("Segoe UI", 9f);
+    private Font? _titleFont;
+    private Font? _titleSource;
 
     public TrayHeaderItem(string current, TrayPalette palette)
     {
         _current = current;
         _palette = palette;
         AutoSize = true;
+        // WinForms rescales the item's own font when the menu moves to a screen with another DPI.
+        Font = new Font("Segoe UI", 9f);
         AccessibleName = $"VirtuaSwitcher. Current: {current}";
     }
 
     private float S => (Owner?.DeviceDpi ?? 96) / 96f;
 
+    private Font _lineFont => Font;
+
+    /// <summary>A semibold copy of the item font, remade if WinForms has rescaled that font.</summary>
+    private Font TitleFont
+    {
+        get
+        {
+            if (_titleFont is null || !ReferenceEquals(_titleSource, Font))
+            {
+                _titleFont?.Dispose();
+                _titleFont = new Font(Font, FontStyle.Bold);
+                _titleSource = Font;
+            }
+            return _titleFont;
+        }
+    }
+
     public override Size GetPreferredSize(Size constrainingSize)
     {
-        var title = TextRenderer.MeasureText("VIRTUASWITCHER", _titleFont);
+        var title = TextRenderer.MeasureText("VIRTUASWITCHER", TitleFont);
         var line = TextRenderer.MeasureText($"Current: {_current}", _lineFont);
         int width = Math.Max(title.Width, line.Width) + (int)((TrayMenuItem.Inset + 10) * 2 * S);
         int height = title.Height + line.Height + (int)(20 * S);
@@ -194,8 +213,8 @@ internal sealed class TrayHeaderItem : ToolStripLabel
         // Labels are placed further in than menu rows; line the text up with the rows' tick column.
         int rowX = Owner?.Items.OfType<TrayMenuItem>().FirstOrDefault()?.Bounds.X ?? Bounds.X;
         int x = (int)((TrayMenuItem.Inset + 10) * s) + rowX - Bounds.X, y = (int)(8 * s);
-        TextRenderer.DrawText(e.Graphics, "VIRTUASWITCHER", _titleFont, new Point(x, y), _palette.Muted, TextFormatFlags.NoPrefix);
-        y += TextRenderer.MeasureText("VIRTUASWITCHER", _titleFont).Height + (int)(2 * s);
+        TextRenderer.DrawText(e.Graphics, "VIRTUASWITCHER", TitleFont, new Point(x, y), _palette.Muted, TextFormatFlags.NoPrefix);
+        y += TextRenderer.MeasureText("VIRTUASWITCHER", TitleFont).Height + (int)(2 * s);
         TextRenderer.DrawText(e.Graphics, $"Current: {_current}", _lineFont, new Point(x, y), _palette.Muted,
             TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
     }
@@ -204,8 +223,7 @@ internal sealed class TrayHeaderItem : ToolStripLabel
     {
         if (disposing)
         {
-            _titleFont.Dispose();
-            _lineFont.Dispose();
+            _titleFont?.Dispose();
         }
         base.Dispose(disposing);
     }

@@ -206,9 +206,13 @@ public partial class App : System.Windows.Application
         menu.Items.Add(exitItem);
 
         // The dropdown sizes itself from the stock text metrics, which don't know about the
-        // custom row layout, so widen it to the widest row.
-        int widest = menu.Items.Cast<WinForms.ToolStripItem>().Max(i => i.GetPreferredSize(System.Drawing.Size.Empty).Width);
-        menu.MinimumSize = new System.Drawing.Size(widest + menu.Padding.Horizontal + 4, 0);
+        // custom row layout, so widen it to the widest row. Done on each open, at the DPI of
+        // the screen it opens on (the tray can be on a monitor scaled differently).
+        menu.Opening += (_, _) =>
+        {
+            int widest = menu.Items.Cast<WinForms.ToolStripItem>().Max(i => i.GetPreferredSize(System.Drawing.Size.Empty).Width);
+            menu.MinimumSize = new System.Drawing.Size(widest + menu.Padding.Horizontal + 4, 0);
+        };
 
         // Dispose the previous menu (and its items) before swapping — ContextMenuStrip
         // and ToolStripMenuItem are IDisposable and hold native handles. This rebuilds

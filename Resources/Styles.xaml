@@ -12,7 +12,6 @@
     <conv:NotNullToVisibilityConverter       x:Key="NotNullToVisibilityConverter"/>
     <conv:BoolToVisibilityConverter          x:Key="BoolToVisibilityConverter"/>
     <conv:InverseBoolToVisibilityConverter   x:Key="InverseBoolToVisibilityConverter"/>
-    <conv:NotNullToBoolConverter             x:Key="NotNullToBoolConverter"/>
     <conv:EqualsToBoolConverter              x:Key="EqualsToBoolConverter"/>
     <conv:EqualsToVisibilityConverter        x:Key="EqualsToVisibilityConverter"/>
 

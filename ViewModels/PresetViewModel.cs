@@ -141,15 +141,11 @@ public partial class PresetViewModel : ObservableObject
     {
         if (_refreshingAudio) return;
 
-        // The ComboBox pushes null when its items change under it (e.g. switching presets in the
-        // detail pane), which must not erase the saved device. Clearing goes through ClearAudioDevice.
-        if (value is null) return;
-
-        if (value.IsNoChange)
-        {
-            if (_preset.AudioDeviceId is not null) ClearAudioDevice();
-            return;
-        }
+        // The ComboBox pushes stray values when its items change under it (e.g. switching presets
+        // in the detail pane): null, or the "No change" entry every preset's list shares. Neither
+        // may erase the saved device, so both are ignored here. Choosing "No change" on purpose is
+        // seen by the view, which calls ClearAudioDevice.
+        if (value is null || value.IsNoChange) return;
         if (value.Id == _preset.AudioDeviceId) return;
 
         _preset.AudioDeviceId   = value.Id;
@@ -157,6 +153,9 @@ public partial class PresetViewModel : ObservableObject
         OnPropertyChanged(nameof(Subtitle));
         RequestSave?.Invoke();
     }
+
+    /// <summary>True when the preset switches the audio device.</summary>
+    public bool HasAudioDevice => _preset.AudioDeviceId is not null;
 
     /// <summary>Removes the preset's audio device ("No change" in the dropdown).</summary>
     public void ClearAudioDevice()

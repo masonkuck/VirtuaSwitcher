@@ -45,6 +45,9 @@ public class DisplayService
         int pathSize = Marshal.SizeOf<CcdNative.DISPLAYCONFIG_PATH_INFO>();
         int modeSize = Marshal.SizeOf<CcdNative.DISPLAYCONFIG_MODE_INFO>();
 
+        if (!HasSaneCounts(preset))
+            return "Preset topology data is corrupt or incompatible.";
+
         byte[] combined = Convert.FromBase64String(preset.TopologyBlob);
         int pathByteCount = preset.PathCount * pathSize;
         int modeByteCount = preset.ModeCount * modeSize;
@@ -241,10 +244,17 @@ public class DisplayService
     /// presets captured by older versions can be drawn without capturing again. Names come from the
     /// summaries saved at capture time, which list the same active paths in the same order.
     /// </summary>
+    /// <summary>
+    /// Path and mode counts come from the settings file; keep them to what Windows can report
+    /// (a few per display, up to 10 displays) before they size any buffer.
+    /// </summary>
+    private static bool HasSaneCounts(DisplayPreset preset) =>
+        preset.PathCount is > 0 and <= 64 && preset.ModeCount is >= 0 and <= 192;
+
     public static List<MonitorInfo> DescribeLayout(DisplayPreset preset)
     {
         var monitors = new List<MonitorInfo>();
-        if (!preset.HasTopology || preset.PathCount <= 0) return monitors;
+        if (!preset.HasTopology || !HasSaneCounts(preset)) return monitors;
 
         try
         {

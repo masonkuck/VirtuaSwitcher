@@ -24,6 +24,18 @@ public partial class PresetsView : System.Windows.Controls.UserControl
 
     private void AudioCombo_DropDownOpened(object? sender, EventArgs e) => ViewModel?.SelectedPreset?.RefreshAudioDevices();
 
+    /// <summary>
+    /// Clears the preset's audio device when the user picks "No change". Only a pick made in the
+    /// open list or with the keyboard counts: when the presets switch, the ComboBox can push
+    /// "No change" on its own, and that must never erase a saved device.
+    /// </summary>
+    private void AudioCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.ComboBox combo || !(combo.IsDropDownOpen || combo.IsKeyboardFocusWithin)) return;
+        if (e.AddedItems is [AudioDeviceOption { IsNoChange: true }] && ViewModel?.SelectedPreset is { HasAudioDevice: true } preset)
+            preset.ClearAudioDevice();
+    }
+
     // -------------------------------------------------------------------------
     // Drag to reorder presets
     // -------------------------------------------------------------------------
