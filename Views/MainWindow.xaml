@@ -189,7 +189,8 @@
                             <ComboBox Grid.Column="0"
                                       ItemsSource="{Binding AudioDevices}"
                                       SelectedItem="{Binding SelectedAudioDevice}"
-                                      DisplayMemberPath="Name"
+                                      DisplayMemberPath="DisplayName"
+                                      DropDownOpened="AudioCombo_DropDownOpened"
                                       FontSize="13"
                                       Padding="8,6"
                                       BorderBrush="{StaticResource BorderBrush}"
@@ -243,11 +244,16 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <CheckBox Grid.Column="0"
-                      Content="Launch VirtuaSwitcher at Windows startup"
-                      IsChecked="{Binding LaunchOnStartup}"
-                      VerticalAlignment="Center"
-                      FontSize="13"/>
+            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                <CheckBox Content="Launch VirtuaSwitcher at Windows startup"
+                          IsChecked="{Binding LaunchOnStartup}"
+                          FontSize="13"/>
+                <CheckBox Content="Auto-restore the current preset when displays change"
+                          IsChecked="{Binding AutoRestoreEnabled}"
+                          Margin="0,6,0,0"
+                          FontSize="13"
+                          ToolTip="When a display is added or removed (e.g. a TV dropping its HDMI signal when a game exits), re-apply the most recently applied preset. Gives up after a few attempts so it can't get stuck."/>
+            </StackPanel>
             <Button Grid.Column="1"
                     Content="Reset Display Memory..."
                     Style="{StaticResource SecondaryButton}"

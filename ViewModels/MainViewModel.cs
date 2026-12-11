@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VirtuaSwitcher.Models;
@@ -14,6 +15,9 @@ public partial class MainViewModel : ObservableObject
     private readonly SettingsService _settingsService;
     private readonly StartupService _startupService;
     private readonly HotkeyService _hotkeyService;
+    private readonly DisplayWatchService _displayWatchService;
+
+    private Guid? _lastAppliedPresetId;
 
     public ObservableCollection<PresetViewModel> Presets { get; } = [];
 
@@ -22,6 +26,9 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _launchOnStartup;
+
+    [ObservableProperty]
+    private bool _autoRestoreEnabled;
 
     [ObservableProperty]
     private string? _statusMessage;
@@ -34,7 +41,8 @@ public partial class MainViewModel : ObservableObject
         AudioService audioService,
         SettingsService settingsService,
         StartupService startupService,
-        HotkeyService hotkeyService)
+        HotkeyService hotkeyService,
+        DisplayWatchService displayWatchService)
     {
         _displayService = displayService;
         _displayDatabaseService = displayDatabaseService;
@@ -42,12 +50,19 @@ public partial class MainViewModel : ObservableObject
         _settingsService = settingsService;
         _startupService = startupService;
         _hotkeyService = hotkeyService;
+        _displayWatchService = displayWatchService;
 
         var settings = _settingsService.Load();
         foreach (var preset in settings.Presets)
             Presets.Add(WirePreset(new PresetViewModel(preset, _displayService, _audioService)));
 
         LaunchOnStartup = _startupService.IsEnabled();
+
+        // Restore auto-restore configuration and point the watcher at the remembered current preset.
+        _lastAppliedPresetId = settings.LastAppliedPresetId;
+        AutoRestoreEnabled = settings.AutoRestoreEnabled; // fires OnAutoRestoreEnabledChanged → sets Enabled
+        _displayWatchService.TargetPreset = Presets
+            .FirstOrDefault(p => p.Id == _lastAppliedPresetId)?.GetModel();
     }
 
     [RelayCommand]
@@ -71,6 +86,13 @@ public partial class MainViewModel : ObservableObject
         if (SelectedPreset == vm)
             SelectedPreset = Presets.LastOrDefault();
 
+        // If the current (auto-restore) preset was deleted, forget it so we don't re-apply a stale config.
+        if (_lastAppliedPresetId == vm.Id)
+        {
+            _lastAppliedPresetId = null;
+            _displayWatchService.TargetPreset = null;
+        }
+
         Save();
         RehookHotkeys();
         PresetsChanged?.Invoke();
@@ -82,17 +104,44 @@ public partial class MainViewModel : ObservableObject
         vm ??= SelectedPreset;
         if (vm is null) return;
 
-        var model = vm.GetModel();
-        var error = _displayService.ApplyPreset(model);
-
-        if (error is null && model.AudioDeviceId is not null)
+        // Applies run off the UI thread, so a quick double hotkey press must queue, not overlap.
+        // The gate is shared with auto-restore so the two never change displays at the same time.
+        var gate = _displayService.ApplyGate;
+        await gate.WaitAsync();
+        try
         {
-            // Wait for Windows to bring the display online and register its audio endpoint
-            await Task.Delay(1500);
-            error = _audioService.SetDefaultPlaybackDevice(model.AudioDeviceId);
-        }
+            var model = vm.GetModel();
+            var timer = Stopwatch.StartNew();
+            var displayError = await Task.Run(() => _displayService.ApplyPreset(model));
+            var error = displayError;
+            Diagnostics.Event($"Apply \"{vm.Name}\": display {displayError ?? "ok"} in {timer.ElapsedMilliseconds} ms");
 
-        StatusMessage = error ?? $"Applied preset \"{vm.Name}\".";
+            if (displayError is null)
+            {
+                // This is now the "current" preset — remember it so auto-restore re-applies it.
+                SetCurrentPreset(vm);
+
+                if (model.AudioDeviceId is not null)
+                {
+                    // Wait for Windows to bring the display online and register its audio endpoint
+                    await Task.Delay(1500);
+                    timer.Restart();
+                    error = await Task.Run(() => _audioService.SetDefaultPlaybackDevice(model.AudioDeviceId));
+                    Diagnostics.Event($"Apply \"{vm.Name}\": audio {error ?? "ok"} in {timer.ElapsedMilliseconds} ms");
+                }
+            }
+
+            StatusMessage = error ?? $"Applied preset \"{vm.Name}\".";
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Event($"Apply \"{vm.Name}\" threw: {ex}");
+            StatusMessage = $"Failed to apply preset \"{vm.Name}\": {ex.Message}";
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     /// <summary>
@@ -130,6 +179,20 @@ public partial class MainViewModel : ObservableObject
         else       _startupService.Disable();
     }
 
+    partial void OnAutoRestoreEnabledChanged(bool value)
+    {
+        _displayWatchService.Enabled = value;
+        Save();
+    }
+
+    /// <summary>Records the most recently applied preset and points the watcher at it.</summary>
+    private void SetCurrentPreset(PresetViewModel vm)
+    {
+        _lastAppliedPresetId = vm.Id;
+        _displayWatchService.TargetPreset = vm.GetModel();
+        Save();
+    }
+
     public void RehookHotkeys()
     {
         var warnings = _hotkeyService.RegisterPresetHotkeys(Presets.Select(p => p.GetModel()));
@@ -143,13 +206,31 @@ public partial class MainViewModel : ObservableObject
         return vm;
     }
 
+    partial void OnSelectedPresetChanged(PresetViewModel? value)
+    {
+        // Show the devices connected now, not the ones from when the app started.
+        value?.RefreshAudioDevices();
+    }
+
     private void Save()
     {
         var settings = new AppSettings
         {
             LaunchOnStartup = LaunchOnStartup,
+            AutoRestoreEnabled = AutoRestoreEnabled,
+            LastAppliedPresetId = _lastAppliedPresetId,
             Presets = [..Presets.Select(p => p.GetModel())]
         };
-        _settingsService.Save(settings);
+
+        // A failed save (file briefly locked by antivirus or sync) must not abort an apply or startup.
+        try
+        {
+            _settingsService.Save(settings);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Event($"Settings save failed: {ex.Message}");
+            StatusMessage = $"Couldn't save settings: {ex.Message}";
+        }
     }
 }

@@ -6,6 +6,12 @@ namespace VirtuaSwitcher.Services;
 
 public class DisplayService
 {
+    /// <summary>
+    /// Held by anything that changes the display topology (manual applies and auto-restore), so two
+    /// SetDisplayConfig calls never overlap and auto-restore never acts on a stale target mid-switch.
+    /// </summary>
+    public SemaphoreSlim ApplyGate { get; } = new(1, 1);
+
     // -------------------------------------------------------------------------
     // Public API
     // -------------------------------------------------------------------------

@@ -103,6 +103,10 @@ Each preset stores a snapshot of the active display topology via the Windows CCD
 
 - .NET 10 / WPF
 - [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet)
-- [Microsoft.Extensions.Hosting](https://learn.microsoft.com/en-us/dotnet/core/extensions/generic-host) (dependency injection)
+- [Microsoft.Extensions.DependencyInjection](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection)
 - Windows CCD API via P/Invoke
-- [AudioSwitcher.AudioApi.CoreAudio](https://github.com/xenolightning/AudioSwitcher) (audio device switching)
+- Windows Core Audio API via COM interop (audio device switching)
+
+## Diagnostics
+
+The app keeps local health logs in `%LOCALAPPDATA%\VirtuaSwitcher\logs` (memory, handles, exceptions, UI hangs and key events). Nothing is sent anywhere. Logs are deleted after 30 days.

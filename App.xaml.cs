@@ -1,7 +1,6 @@
 using System.Drawing;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using VirtuaSwitcher.Services;
 using VirtuaSwitcher.ViewModels;
 using VirtuaSwitcher.Views;
@@ -11,19 +10,20 @@ namespace VirtuaSwitcher;
 
 public partial class App : System.Windows.Application
 {
-    private IHost? _host;
+    private ServiceProvider? _services;
     private WinForms.NotifyIcon? _notifyIcon;
     private System.Threading.Mutex? _mutex;
+    private bool _ownsMutex;
     private MainWindow? _mainWindow;
     private MainViewModel? _mainViewModel;
 
-    protected override async void OnStartup(StartupEventArgs e)
+    protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
         // Single-instance guard
-        _mutex = new System.Threading.Mutex(true, "Global\\VirtuaSwitcher", out bool createdNew);
-        if (!createdNew)
+        _mutex = new System.Threading.Mutex(true, "Global\\VirtuaSwitcher", out _ownsMutex);
+        if (!_ownsMutex)
         {
             System.Windows.MessageBox.Show(
                 "VirtuaSwitcher is already running. Check the system tray.",
@@ -34,40 +34,38 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        Diagnostics.Start(Dispatcher);
+
         // Splash screen
         var splash = new SplashWindow();
         splash.Show();
 
-        // DI host
-        _host = Host.CreateDefaultBuilder()
-            .ConfigureServices(services =>
-            {
-                services.AddSingleton<SettingsService>();
-                services.AddSingleton<DisplayService>();
-                services.AddSingleton<DisplayDatabaseService>();
-                services.AddSingleton<AudioService>();
-                services.AddSingleton<StartupService>();
-                services.AddSingleton<HotkeyService>();
-                services.AddSingleton<MainViewModel>();
-                services.AddSingleton<MainWindow>();
-            })
-            .Build();
+        // Plain DI container. Host.CreateDefaultBuilder is deliberately avoided: it adds a recursive
+        // file watcher on the working directory (System32 when auto-started) that this app never uses.
+        var services = new ServiceCollection();
+        services.AddSingleton<SettingsService>();
+        services.AddSingleton<DisplayService>();
+        services.AddSingleton<DisplayDatabaseService>();
+        services.AddSingleton<AudioService>();
+        services.AddSingleton<StartupService>();
+        services.AddSingleton<HotkeyService>();
+        services.AddSingleton<DisplayWatchService>();
+        services.AddSingleton<MainViewModel>();
+        services.AddSingleton<MainWindow>();
+        _services = services.BuildServiceProvider();
 
-        await _host.StartAsync();
-
-        _mainViewModel = _host.Services.GetRequiredService<MainViewModel>();
-        _mainWindow    = _host.Services.GetRequiredService<MainWindow>();
+        _mainViewModel = _services.GetRequiredService<MainViewModel>();
+        _mainWindow    = _services.GetRequiredService<MainWindow>();
 
         // Hook hotkey HWND initialization
         _mainWindow.HotkeyHandleReady += (_, hwnd) =>
         {
-            var hotkeyService = _host.Services.GetRequiredService<HotkeyService>();
-            hotkeyService.Initialize(hwnd);
+            _services.GetRequiredService<HotkeyService>().Initialize(hwnd);
             _mainViewModel.RehookHotkeys();
         };
 
         // Wire hotkey trigger → apply preset
-        var hotkeyService = _host.Services.GetRequiredService<HotkeyService>();
+        var hotkeyService = _services.GetRequiredService<HotkeyService>();
         hotkeyService.HotkeyTriggered += async (_, presetId) =>
         {
             await Dispatcher.InvokeAsync(async () =>
@@ -80,8 +78,25 @@ public partial class App : System.Windows.Application
         // Rebuild tray menu when presets change
         _mainViewModel.PresetsChanged += BuildContextMenu;
 
+        // Surface auto-restore activity and start watching for display-topology changes
+        var displayWatchService = _services.GetRequiredService<DisplayWatchService>();
+        displayWatchService.StatusReported += message =>
+        {
+            _mainViewModel.StatusMessage = message;
+            ShowBalloon(message);
+        };
+        displayWatchService.Start();
+
         // Build tray icon
         BuildTrayIcon();
+
+        // Memory safety net: warn, then close cleanly before the whole system runs out.
+        Diagnostics.MemoryWarning += message => Dispatcher.InvokeAsync(() => ShowBalloon(message));
+        Diagnostics.MemoryLimitReached += message => Dispatcher.InvokeAsync(() =>
+        {
+            ShowBalloon(message);
+            Shutdown();
+        });
 
         // Keep window hidden but ensure it gets an HWND so hotkeys work
         _mainWindow.Show();
@@ -90,17 +105,17 @@ public partial class App : System.Windows.Application
         splash.CloseWithFade();
     }
 
-    protected override async void OnExit(ExitEventArgs e)
+    protected override void OnExit(ExitEventArgs e)
     {
+        Diagnostics.Stop();
         _notifyIcon?.Dispose();
-        _mutex?.ReleaseMutex();
+
+        // A second instance never owned the mutex, and releasing it from there would throw.
+        if (_ownsMutex)
+            _mutex?.ReleaseMutex();
         _mutex?.Dispose();
 
-        if (_host is not null)
-        {
-            await _host.StopAsync(TimeSpan.FromSeconds(3));
-            _host.Dispose();
-        }
+        _services?.Dispose();
 
         base.OnExit(e);
     }
