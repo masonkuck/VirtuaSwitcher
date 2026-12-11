@@ -16,10 +16,10 @@
         </Border.Effect>
         <StackPanel VerticalAlignment="Center"
                     HorizontalAlignment="Center">
-            <Image Source="/Resources/icon.png"
-                   Width="64" Height="64"
-                   HorizontalAlignment="Center"
-                   Margin="0,0,0,12"/>
+            <ContentControl ContentTemplate="{StaticResource AppLogo}" Focusable="False"
+                            Width="64" Height="64"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,12"/>
             <TextBlock Text="VirtuaSwitcher"
                        FontSize="26"
                        FontWeight="SemiBold"

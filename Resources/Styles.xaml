@@ -611,9 +611,10 @@
 
     <!-- App logo: two overlapping screens, drawn in the accent colour -->
     <!-- The app icon (Resources/icon.svg) as vectors: a screen with a switch on it. It keeps the
-         icon's own blue in both themes so it matches the title bar, taskbar and tray. -->
+         icon's own blue in both themes so it matches the title bar, taskbar and tray.
+         It fills whatever size the ContentControl using it is given. -->
     <DataTemplate x:Key="AppLogo">
-        <Viewbox Width="22" Height="22">
+        <Viewbox>
             <Canvas Width="32" Height="32">
                 <Rectangle Width="32" Height="32" RadiusX="7" RadiusY="7" Fill="#2F5BEA"/>
                 <Rectangle Canvas.Left="4" Canvas.Top="6" Width="24" Height="16" RadiusX="3" RadiusY="3" Fill="White"/>

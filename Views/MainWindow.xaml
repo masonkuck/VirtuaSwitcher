@@ -29,7 +29,7 @@
                 <!-- Presets page: logo and name -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0"
                             Visibility="{Binding IsSettingsOpen, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                    <ContentControl ContentTemplate="{StaticResource AppLogo}" Focusable="False" VerticalAlignment="Center"/>
+                    <ContentControl ContentTemplate="{StaticResource AppLogo}" Width="22" Height="22" Focusable="False" VerticalAlignment="Center"/>
                     <TextBlock Text="VirtuaSwitcher" FontSize="15" FontWeight="SemiBold" Margin="12,0,0,0"
                                VerticalAlignment="Center"/>
                 </StackPanel>
