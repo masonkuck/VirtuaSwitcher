@@ -6,9 +6,10 @@ using VirtuaSwitcher.Services;
 
 namespace VirtuaSwitcher.ViewModels;
 
-public record AudioDeviceOption(string Id, string Name)
+public record AudioDeviceOption(string Id, string Name, bool Connected = true)
 {
-    public override string ToString() => Name;
+    public string DisplayName => Connected ? Name : $"{Name} (not connected)";
+    public override string ToString() => DisplayName;
 }
 
 public partial class PresetViewModel : ObservableObject
@@ -55,19 +56,50 @@ public partial class PresetViewModel : ObservableObject
         RefreshAudioDevices();
     }
 
+    // True while the list is being rebuilt: the ComboBox briefly clears its selection when its
+    // items are replaced, and that must not be saved as the user choosing "no device".
+    private bool _refreshingAudio;
+
+    /// <summary>
+    /// Re-reads the connected playback devices. Called on construction and whenever the dropdown
+    /// opens, so a device plugged in after startup (e.g. a TV) shows up.
+    /// </summary>
     public void RefreshAudioDevices()
     {
-        var devices = _audioService.GetPlaybackDevices();
-        AudioDevices = new ObservableCollection<AudioDeviceOption>(
-            devices.Select(d => new AudioDeviceOption(d.Id, d.Name)));
+        var options = _audioService.GetPlaybackDevices()
+            .Select(d => new AudioDeviceOption(d.Id, d.Name))
+            .ToList();
 
-        SelectedAudioDevice = _preset.AudioDeviceId is not null
-            ? AudioDevices.FirstOrDefault(d => d.Id == _preset.AudioDeviceId)
-            : null;
+        // Keep the saved device even when it isn't connected right now, so the preset keeps it
+        // instead of silently losing it (previously the selection became null and was saved).
+        AudioDeviceOption? selected = null;
+        if (_preset.AudioDeviceId is { } savedId)
+        {
+            selected = options.FirstOrDefault(o => o.Id == savedId);
+            if (selected is null)
+            {
+                selected = new AudioDeviceOption(savedId, _preset.AudioDeviceName ?? "Saved device", Connected: false);
+                options.Add(selected);
+            }
+        }
+
+        _refreshingAudio = true;
+        try
+        {
+            AudioDevices = new ObservableCollection<AudioDeviceOption>(options);
+            SelectedAudioDevice = selected;
+        }
+        finally
+        {
+            _refreshingAudio = false;
+        }
     }
 
     partial void OnSelectedAudioDeviceChanged(AudioDeviceOption? value)
     {
+        if (_refreshingAudio) return;
+        if (value?.Id == _preset.AudioDeviceId) return;
+
         _preset.AudioDeviceId   = value?.Id;
         _preset.AudioDeviceName = value?.Name;
         RequestSave?.Invoke();

@@ -146,6 +146,12 @@ public partial class MainWindow : Window
             });
     }
 
+    private void AudioCombo_DropDownOpened(object? sender, EventArgs e)
+    {
+        if (DataContext is MainViewModel mainVm && mainVm.SelectedPreset is { } preset)
+            preset.RefreshAudioDevices();
+    }
+
     private void ClearAudio_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is MainViewModel mainVm && mainVm.SelectedPreset is { } preset)
