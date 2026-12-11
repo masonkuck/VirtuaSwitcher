@@ -38,6 +38,7 @@ public class DisplayWatchService : IDisposable
     private TimeSpan _lastAttempt;
     private bool _gaveUpReported;
     private bool _started;
+    private bool _restoring;
 
     /// <summary>Whether auto-restore is active. Set from the view model when the toggle changes.</summary>
     public bool Enabled { get; set; }
@@ -78,9 +79,12 @@ public class DisplayWatchService : IDisposable
         });
     }
 
-    private void OnDebounceElapsed(object? sender, EventArgs e)
+    private async void OnDebounceElapsed(object? sender, EventArgs e)
     {
         _debounceTimer.Stop();
+
+        // A restore already in flight will settle this change via its own display-change event.
+        if (_restoring) return;
 
         var target = TargetPreset;
         if (!Enabled || target is null || !target.HasTopology)
@@ -114,7 +118,23 @@ public class DisplayWatchService : IDisposable
         _attempts++;
         _lastAttempt = _clock.Elapsed;
 
-        var error = _displayService.ApplyPreset(target);
+        // Off the UI thread: SetDisplayConfig can block for seconds during a mode change.
+        string? error;
+        _restoring = true;
+        try
+        {
+            error = await Task.Run(() => _displayService.ApplyPreset(target));
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            _restoring = false;
+        }
+
+        Diagnostics.Event($"Auto-restore \"{target.Name}\" attempt {_attempts}: {error ?? "ok"}");
         StatusReported?.Invoke(error is null
             ? $"Auto-restore: re-applied \"{target.Name}\" (attempt {_attempts}/{MaxAttempts})."
             : $"Auto-restore attempt {_attempts}/{MaxAttempts} failed: {error}");

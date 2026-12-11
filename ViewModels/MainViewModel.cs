@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using VirtuaSwitcher.Models;
@@ -14,6 +15,8 @@ public partial class MainViewModel : ObservableObject
     private readonly StartupService _startupService;
     private readonly HotkeyService _hotkeyService;
     private readonly DisplayWatchService _displayWatchService;
+
+    private readonly SemaphoreSlim _applyGate = new(1, 1);
 
     private Guid? _lastAppliedPresetId;
 
@@ -100,24 +103,42 @@ public partial class MainViewModel : ObservableObject
         vm ??= SelectedPreset;
         if (vm is null) return;
 
-        var model = vm.GetModel();
-        var displayError = _displayService.ApplyPreset(model);
-        var error = displayError;
-
-        if (displayError is null)
+        // Applies run off the UI thread, so a quick double hotkey press must queue, not overlap.
+        await _applyGate.WaitAsync();
+        try
         {
-            // This is now the "current" preset — remember it so auto-restore re-applies it.
-            SetCurrentPreset(vm);
+            var model = vm.GetModel();
+            var timer = Stopwatch.StartNew();
+            var displayError = await Task.Run(() => _displayService.ApplyPreset(model));
+            var error = displayError;
+            Diagnostics.Event($"Apply \"{vm.Name}\": display {displayError ?? "ok"} in {timer.ElapsedMilliseconds} ms");
 
-            if (model.AudioDeviceId is not null)
+            if (displayError is null)
             {
-                // Wait for Windows to bring the display online and register its audio endpoint
-                await Task.Delay(1500);
-                error = _audioService.SetDefaultPlaybackDevice(model.AudioDeviceId);
-            }
-        }
+                // This is now the "current" preset — remember it so auto-restore re-applies it.
+                SetCurrentPreset(vm);
 
-        StatusMessage = error ?? $"Applied preset \"{vm.Name}\".";
+                if (model.AudioDeviceId is not null)
+                {
+                    // Wait for Windows to bring the display online and register its audio endpoint
+                    await Task.Delay(1500);
+                    timer.Restart();
+                    error = await Task.Run(() => _audioService.SetDefaultPlaybackDevice(model.AudioDeviceId));
+                    Diagnostics.Event($"Apply \"{vm.Name}\": audio {error ?? "ok"} in {timer.ElapsedMilliseconds} ms");
+                }
+            }
+
+            StatusMessage = error ?? $"Applied preset \"{vm.Name}\".";
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Event($"Apply \"{vm.Name}\" threw: {ex}");
+            StatusMessage = $"Failed to apply preset \"{vm.Name}\": {ex.Message}";
+        }
+        finally
+        {
+            _applyGate.Release();
+        }
     }
 
     public async Task ApplyPresetByIdAsync(Guid id)
