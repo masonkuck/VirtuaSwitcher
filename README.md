@@ -47,6 +47,16 @@ Changes save automatically.
 - **Tray menu**: right-click the tray icon and click a preset name
 - **Settings window**: select a preset and click **Apply Now**
 
+### Resetting Windows display memory
+
+Windows remembers a layout for every combination of displays it has seen, and falls back to those saved layouts when a display reconnects or a game leaves exclusive fullscreen. If your layout keeps reverting, click **Reset Display Memory...** in Settings. It:
+
+1. Backs up `HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers` to `%LOCALAPPDATA%\VirtuaSwitcher\DisplayDatabaseBackups\`
+2. Asks for admin permission, then deletes the `Configuration` and `Connectivity` subkeys
+3. Offers to restart (required for Windows to rebuild them)
+
+Your presets are not affected. After restarting, apply your preset once so Windows saves it again. To undo, double-click the backup `.reg` file and restart.
+
 ## Releases
 
 Releases are built automatically via GitHub Actions when a version tag is pushed. Both `win-x64` and `win-x86` executables are attached to each release.

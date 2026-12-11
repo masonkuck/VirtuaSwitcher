@@ -10,6 +10,7 @@ namespace VirtuaSwitcher.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private readonly DisplayService _displayService;
+    private readonly DisplayDatabaseService _displayDatabaseService;
     private readonly AudioService _audioService;
     private readonly SettingsService _settingsService;
     private readonly StartupService _startupService;
@@ -38,6 +39,7 @@ public partial class MainViewModel : ObservableObject
 
     public MainViewModel(
         DisplayService displayService,
+        DisplayDatabaseService displayDatabaseService,
         AudioService audioService,
         SettingsService settingsService,
         StartupService startupService,
@@ -45,6 +47,7 @@ public partial class MainViewModel : ObservableObject
         DisplayWatchService displayWatchService)
     {
         _displayService = displayService;
+        _displayDatabaseService = displayDatabaseService;
         _audioService = audioService;
         _settingsService = settingsService;
         _startupService = startupService;
@@ -139,6 +142,20 @@ public partial class MainViewModel : ObservableObject
         {
             _applyGate.Release();
         }
+    }
+
+    /// <summary>
+    /// Clears Windows' saved display layouts (after backing them up).
+    /// Returns true on success; StatusMessage says what happened either way.
+    /// </summary>
+    public async Task<bool> ResetWindowsDisplayMemoryAsync()
+    {
+        StatusMessage = "Resetting Windows display memory...";
+        var (success, message) = await _displayDatabaseService.ResetAsync();
+        StatusMessage = success
+            ? $"Windows display memory cleared. Backup saved to {message}. Restart to finish."
+            : message;
+        return success;
     }
 
     public async Task ApplyPresetByIdAsync(Guid id)

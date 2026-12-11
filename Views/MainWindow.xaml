@@ -236,10 +236,11 @@
             </Border>
         </Grid>
 
-        <!-- Bottom bar: startup toggle + Apply Now -->
+        <!-- Bottom bar: startup toggle + reset + Apply Now -->
         <Grid Grid.Row="2" Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0" VerticalAlignment="Center">
@@ -253,6 +254,12 @@
                           ToolTip="When a display is added or removed (e.g. a TV dropping its HDMI signal when a game exits), re-apply the most recently applied preset. Gives up after a few attempts so it can't get stuck."/>
             </StackPanel>
             <Button Grid.Column="1"
+                    Content="Reset Display Memory..."
+                    Style="{StaticResource SecondaryButton}"
+                    Margin="0,0,8,0"
+                    ToolTip="Clear the layouts Windows remembers for each set of displays, so it stops reverting to old ones. Needs admin rights and a restart."
+                    Click="ResetDisplayMemory_Click"/>
+            <Button Grid.Column="2"
                     Content="Apply Now"
                     Style="{StaticResource PrimaryButton}"
                     Command="{Binding ApplyPresetCommand}"

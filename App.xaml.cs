@@ -45,6 +45,7 @@ public partial class App : System.Windows.Application
         var services = new ServiceCollection();
         services.AddSingleton<SettingsService>();
         services.AddSingleton<DisplayService>();
+        services.AddSingleton<DisplayDatabaseService>();
         services.AddSingleton<AudioService>();
         services.AddSingleton<StartupService>();
         services.AddSingleton<HotkeyService>();
