@@ -236,6 +236,62 @@ public class DisplayService
         return summaries;
     }
 
+    /// <summary>
+    /// Reads where each monitor sits in a saved preset, straight from its stored topology, so
+    /// presets captured by older versions can be drawn without capturing again. Names come from the
+    /// summaries saved at capture time, which list the same active paths in the same order.
+    /// </summary>
+    public static List<MonitorInfo> DescribeLayout(DisplayPreset preset)
+    {
+        var monitors = new List<MonitorInfo>();
+        if (!preset.HasTopology || preset.PathCount <= 0) return monitors;
+
+        try
+        {
+            int pathSize = Marshal.SizeOf<CcdNative.DISPLAYCONFIG_PATH_INFO>();
+            int modeSize = Marshal.SizeOf<CcdNative.DISPLAYCONFIG_MODE_INFO>();
+            byte[] combined = Convert.FromBase64String(preset.TopologyBlob);
+            int pathBytes = preset.PathCount * pathSize;
+            if (combined.Length < pathBytes + preset.ModeCount * modeSize) return monitors;
+
+            var paths = ParseStructArray<CcdNative.DISPLAYCONFIG_PATH_INFO>(combined, preset.PathCount);
+            var modes = ParseStructArray<CcdNative.DISPLAYCONFIG_MODE_INFO>(combined[pathBytes..], preset.ModeCount);
+
+            for (int i = 0; i < paths.Length; i++)
+            {
+                var path = paths[i];
+                uint srcIdx = path.sourceInfo.modeInfoIdx;
+                if (srcIdx >= modes.Length || modes[srcIdx].infoType != DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE)
+                    continue;
+                var src = modes[srcIdx].sourceMode;
+
+                int hz = 0;
+                uint tgtIdx = path.targetInfo.modeInfoIdx;
+                if (tgtIdx < modes.Length && modes[tgtIdx].infoType == DISPLAYCONFIG_MODE_INFO_TYPE_TARGET)
+                {
+                    var freq = modes[tgtIdx].targetMode.targetVideoSignalInfo.vSyncFreq;
+                    if (freq.Denominator > 0) hz = (int)Math.Round((double)freq.Numerator / freq.Denominator);
+                }
+
+                string name = i < preset.DisplaySummaries.Count
+                    ? preset.DisplaySummaries[i].Split(" — ")[0]
+                    : $"Display {monitors.Count + 1}";
+
+                monitors.Add(new MonitorInfo(name, src.position.x, src.position.y,
+                    (int)src.width, (int)src.height, hz,
+                    IsPrimary: src.position.x == 0 && src.position.y == 0));
+            }
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Event($"Couldn't read the layout of \"{preset.Name}\": {ex.Message}");
+        }
+        return monitors;
+    }
+
+    private const uint DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE = 1;
+    private const uint DISPLAYCONFIG_MODE_INFO_TYPE_TARGET = 2;
+
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------

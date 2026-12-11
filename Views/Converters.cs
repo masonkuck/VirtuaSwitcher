@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
-using VirtuaSwitcher.Models;
 
 namespace VirtuaSwitcher.Views;
 
@@ -60,12 +59,28 @@ public class NotNullToBoolConverter : IValueConverter
         => throw new NotImplementedException();
 }
 
-/// <summary>HotkeyBinding → display string (null → empty)</summary>
-[ValueConversion(typeof(HotkeyBinding), typeof(string))]
-public class HotkeyToStringConverter : IValueConverter
+/// <summary>
+/// True when the value's text equals the parameter. ConvertBack returns the parameter when checked,
+/// so a group of RadioButtons can bind to one string or enum property.
+/// </summary>
+public class EqualsToBoolConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => value is HotkeyBinding hk ? hk.ToString() : string.Empty;
+        => string.Equals(value?.ToString(), parameter?.ToString(), StringComparison.Ordinal);
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is not true || parameter is null) return System.Windows.Data.Binding.DoNothing;
+        return targetType.IsEnum ? Enum.Parse(targetType, parameter.ToString()!) : parameter;
+    }
+}
+
+/// <summary>Visible when the value's text equals the parameter.</summary>
+public class EqualsToVisibilityConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => string.Equals(value?.ToString(), parameter?.ToString(), StringComparison.Ordinal)
+            ? Visibility.Visible : Visibility.Collapsed;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => throw new NotImplementedException();

@@ -1,0 +1,33 @@
+<!-- Dark palette. Keys must match Themes/Light.xaml exactly: ThemeService swaps one for the other. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="WindowBrush"          Color="#17191E"/>
+    <SolidColorBrush x:Key="SidebarBrush"         Color="#1D2026"/>
+    <SolidColorBrush x:Key="CardBrush"            Color="#20242B"/>
+    <SolidColorBrush x:Key="FieldBrush"           Color="#262A32"/>
+    <SolidColorBrush x:Key="CanvasBrush"          Color="#1A1D22"/>
+    <SolidColorBrush x:Key="BorderBrush"          Color="#343943"/>
+    <SolidColorBrush x:Key="TextBrush"            Color="#ECEEF2"/>
+    <SolidColorBrush x:Key="MutedBrush"           Color="#A3A9B5"/>
+    <SolidColorBrush x:Key="FaintBrush"           Color="#6B7280"/>
+    <SolidColorBrush x:Key="AccentBrush"          Color="#7B98FF"/>
+    <SolidColorBrush x:Key="AccentHoverBrush"     Color="#93ABFF"/>
+    <SolidColorBrush x:Key="AccentSoftBrush"      Color="#25304F"/>
+    <SolidColorBrush x:Key="AccentSoftHoverBrush" Color="#2E3B61"/>
+    <SolidColorBrush x:Key="AccentTextBrush"      Color="#AFC1FF"/>
+    <SolidColorBrush x:Key="OnAccentBrush"        Color="#0D1222"/>
+    <SolidColorBrush x:Key="SuccessBrush"         Color="#62CD90"/>
+    <SolidColorBrush x:Key="SuccessSoftBrush"     Color="#1B3326"/>
+    <SolidColorBrush x:Key="WarningBrush"         Color="#F2B266"/>
+    <SolidColorBrush x:Key="DangerBrush"          Color="#FF8A7A"/>
+    <SolidColorBrush x:Key="DangerSoftBrush"      Color="#3A2420"/>
+    <SolidColorBrush x:Key="SelectedBrush"        Color="#262D3D"/>
+    <SolidColorBrush x:Key="HoverBrush"           Color="#2C313B"/>
+    <SolidColorBrush x:Key="SwitchOffBrush"       Color="#4A505C"/>
+    <SolidColorBrush x:Key="KnobBrush"            Color="#FFFFFF"/>
+
+    <!-- Tray menu (read by ThemedToolStripRenderer) -->
+    <SolidColorBrush x:Key="MenuBrush"            Color="#22252C"/>
+    <SolidColorBrush x:Key="MenuBorderBrush"      Color="#3A3F49"/>
+    <SolidColorBrush x:Key="MenuHoverBrush"       Color="#2C313B"/>
+</ResourceDictionary>

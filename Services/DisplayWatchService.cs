@@ -46,8 +46,11 @@ public class DisplayWatchService : IDisposable
     /// <summary>The preset to re-apply — the most recently applied ("current") config.</summary>
     public DisplayPreset? TargetPreset { get; set; }
 
-    /// <summary>Raised (on the UI thread) with a human-readable status for each restore action.</summary>
-    public event Action<string>? StatusReported;
+    /// <summary>
+    /// Raised (on the UI thread) with a human-readable status for each restore action, and whether
+    /// it is an error. Errors always reach the user; successes only when notifications are on.
+    /// </summary>
+    public event Action<string, bool>? StatusReported;
 
     public DisplayWatchService(DisplayService displayService)
     {
@@ -129,7 +132,8 @@ public class DisplayWatchService : IDisposable
             {
                 _gaveUpReported = true;
                 StatusReported?.Invoke(
-                    $"Auto-restore gave up after {MaxAttempts} attempts — \"{target.Name}\" could not be restored.");
+                    $"Auto-restore gave up after {MaxAttempts} attempts — \"{target.Name}\" could not be restored.",
+                    true);
             }
             return;
         }
@@ -156,7 +160,8 @@ public class DisplayWatchService : IDisposable
         Diagnostics.Event($"Auto-restore \"{target.Name}\" attempt {_attempts}: {error ?? "ok"}");
         StatusReported?.Invoke(error is null
             ? $"Auto-restore: re-applied \"{target.Name}\" (attempt {_attempts}/{MaxAttempts})."
-            : $"Auto-restore attempt {_attempts}/{MaxAttempts} failed: {error}");
+            : $"Auto-restore attempt {_attempts}/{MaxAttempts} failed: {error}",
+            error is not null);
 
         // A successful ApplyPreset fires another DisplaySettingsChanged → debounce → the match
         // check above settles the episode. A failed one counts toward the attempt cap.

@@ -1,17 +1,21 @@
 # VirtuaSwitcher
 
-![VirtuaSwitcher](Resources/icon.png)
+<img src="Resources/icon.png" alt="VirtuaSwitcher" width="96">
 
-A lightweight Windows system tray application for switching between display configuration presets — designed for setups where you regularly switch between multiple monitor arrangements (e.g., a desktop workstation and a TV).
+A lightweight Windows system tray application for switching between display and audio presets — designed for setups where you regularly switch between multiple monitor arrangements (e.g., a desktop workstation and a TV).
 
 [![Release](https://github.com/masonkuck/VirtuaSwitcher/actions/workflows/release.yml/badge.svg)](https://github.com/masonkuck/VirtuaSwitcher/actions/workflows/release.yml)
 [![Pre-Release](https://github.com/masonkuck/VirtuaSwitcher/actions/workflows/prerelease.yml/badge.svg)](https://github.com/masonkuck/VirtuaSwitcher/actions/workflows/prerelease.yml)
 ## Features
 
-- **Display presets**: capture and name any display configuration, including active monitors, resolution, refresh rate, and layout
+- **Display presets**: capture and name any display configuration, including active monitors, resolution, refresh rate, and layout, and see it drawn as a monitor map
+- **Audio output**: each preset can also switch the default audio device
 - **Global hotkeys**: switch presets from anywhere with a configurable keyboard shortcut
-- **System tray**: lives in the notification area; double-click or right-click to access presets and settings
-- **Launch on startup** : optionally start with Windows
+- **System tray**: lives in the notification area; right-click for your presets (in the same order as the app) with the active one ticked
+- **Drag to reorder** presets
+- **Auto-restore**: optionally re-apply the current preset when a display drops out
+- **Light and dark themes**: follows Windows, or pick one
+- **Launch on startup**: optionally start with Windows
 - **Up to 10 displays** supported
 
 ## Requirements
@@ -33,23 +37,24 @@ A lightweight Windows system tray application for switching between display conf
 
 ### Creating a preset
 
-1. Open Settings (double-click the tray icon or right-click → **Settings...**)
-2. Click **+ New Preset** and give it a name
+1. Open VirtuaSwitcher (double-click the tray icon, or right-click → **Open VirtuaSwitcher**)
+2. Click **+ New** and give the preset a name
 3. Arrange your displays the way you want them (resolution, which monitors are active, etc.) using Windows display settings
-4. Click **Capture Current Display Config**
-5. Optionally assign a hotkey by clicking the hotkey field and pressing your desired key combination
+4. Click **Capture current layout**
+5. Optionally pick an **Audio output** for the preset
+6. Optionally assign a shortcut: click the **Keyboard shortcut** box and press the keys
 
-Changes save automatically.
+Changes save automatically; the header shows **All changes saved** once they're written.
 
 ### Switching presets
 
 - **Hotkey**: press the assigned key combination from anywhere
 - **Tray menu**: right-click the tray icon and click a preset name
-- **Settings window**: select a preset and click **Apply Now**
+- **App window**: select a preset and click **Apply preset**
 
 ### Resetting Windows display memory
 
-Windows remembers a layout for every combination of displays it has seen, and falls back to those saved layouts when a display reconnects or a game leaves exclusive fullscreen. If your layout keeps reverting, click **Reset Display Memory...** in Settings. It:
+Windows remembers a layout for every combination of displays it has seen, and falls back to those saved layouts when a display reconnects or a game leaves exclusive fullscreen. If your layout keeps reverting, open **Settings → Displays** and click **Reset…** under **Reset Windows display memory**. It:
 
 1. Backs up `HKLM\SYSTEM\CurrentControlSet\Control\GraphicsDrivers` to `%LOCALAPPDATA%\VirtuaSwitcher\DisplayDatabaseBackups\`
 2. Asks for admin permission, then deletes the `Configuration` and `Connectivity` subkeys
@@ -106,6 +111,15 @@ Each preset stores a snapshot of the active display topology via the Windows CCD
 - [Microsoft.Extensions.DependencyInjection](https://learn.microsoft.com/en-us/dotnet/core/extensions/dependency-injection)
 - Windows CCD API via P/Invoke
 - Windows Core Audio API via COM interop (audio device switching)
+
+## Settings
+
+Open **Settings** from the top-right of the app window:
+
+- **General**: launch at Windows startup, a notification after each switch (errors always show), and the theme (System, Light or Dark)
+- **Displays**: auto-restore the current preset, and reset Windows display memory
+- **Diagnostics**: open the logs folder
+- **About**: version and release notes
 
 ## Diagnostics
 
