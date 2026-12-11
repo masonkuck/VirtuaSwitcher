@@ -44,25 +44,41 @@
                     </Grid.RowDefinitions>
 
                     <ListBox Grid.Row="0"
+                             x:Name="PresetList"
                              ItemsSource="{Binding Presets}"
                              SelectedItem="{Binding SelectedPreset}"
                              BorderThickness="0"
                              Background="Transparent"
+                             AllowDrop="True"
+                             PreviewMouseLeftButtonDown="PresetList_PreviewMouseLeftButtonDown"
+                             PreviewMouseMove="PresetList_PreviewMouseMove"
+                             DragOver="PresetList_DragOver"
+                             GiveFeedback="PresetList_GiveFeedback"
+                             Drop="PresetList_Drop"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:PresetViewModel}">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0"
+                                               Text="⠿"
+                                               FontSize="13"
+                                               Margin="6,0,0,0"
+                                               VerticalAlignment="Center"
+                                               Cursor="SizeAll"
+                                               ToolTip="Drag to reorder. The tray menu uses the same order."
+                                               Foreground="{StaticResource TextSecondaryBrush}"/>
+                                    <TextBlock Grid.Column="1"
                                                Text="{Binding Name}"
                                                FontSize="13"
                                                Padding="8,6"
                                                VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis"/>
-                                    <Button Grid.Column="1"
+                                    <Button Grid.Column="2"
                                             x:Name="DeleteBtn"
                                             Content="×"
                                             FontSize="14"
