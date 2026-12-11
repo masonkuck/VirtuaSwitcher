@@ -81,7 +81,7 @@ public static class Diagnostics
         {
             _dispatcher = dispatcher;
             Directory.CreateDirectory(LogDir);
-            PruneOldFiles();
+            PruneOldFiles(); // Swallows its own failures: a stuck old file must not disable diagnostics.
 
             var version = Assembly.GetEntryAssembly()?
                 .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
@@ -117,6 +117,7 @@ public static class Diagnostics
 
     public static void Stop()
     {
+        if (_dispatcher is null) return; // Never started (e.g. a second instance that is closing).
         Event("=== Clean exit");
         _metricsTimer?.Dispose();
         _uiPingTimer?.Dispose();
@@ -241,7 +242,8 @@ public static class Diagnostics
         {
             // The clean shutdown needs the UI thread; if that's hung, the system still comes first.
             Event("MEMORY limit: clean shutdown did not complete, forcing exit");
-            Environment.Exit(1);
+            // Not Environment.Exit: its shutdown handlers can block on the hung UI thread.
+            Environment.FailFast("VirtuaSwitcher memory limit reached and clean shutdown did not complete.");
         }
     }
 
@@ -294,8 +296,18 @@ public static class Diagnostics
         }
     }
 
+    private static int _dumping;
+
     private static void WriteDump(string reason)
     {
+        // The metrics and UI-watchdog timers can both ask for a dump; a full dump takes longer than
+        // either timer's period, so let only one run at a time.
+        if (Interlocked.Exchange(ref _dumping, 1) == 1)
+        {
+            Event($"Dump skipped ({reason}): another dump is in progress");
+            return;
+        }
+
         try
         {
             var dir = Path.Combine(LogDir, "dumps");
@@ -318,14 +330,28 @@ public static class Diagnostics
         {
             Event($"Dump failed: {ex.Message}");
         }
+        finally
+        {
+            Volatile.Write(ref _dumping, 0);
+        }
     }
 
     private static void PruneOldFiles()
     {
-        var cutoff = DateTime.UtcNow.AddDays(-LogRetentionDays);
-        foreach (var file in new DirectoryInfo(LogDir).GetFiles())
-            if (file.LastWriteTimeUtc < cutoff)
-                file.Delete();
+        try
+        {
+            var cutoff = DateTime.UtcNow.AddDays(-LogRetentionDays);
+            foreach (var file in new DirectoryInfo(LogDir).GetFiles())
+            {
+                if (file.LastWriteTimeUtc >= cutoff) continue;
+                try { file.Delete(); }
+                catch { /* Locked or read-only: try again next start. */ }
+            }
+        }
+        catch
+        {
+            // Never let housekeeping stop diagnostics.
+        }
     }
 
     private static long ToMb(long bytes) => bytes / (1024 * 1024);

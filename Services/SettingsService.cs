@@ -32,8 +32,12 @@ public class SettingsService
             var json = File.ReadAllText(SettingsPath);
             return JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings();
         }
-        catch
+        catch (Exception ex)
         {
+            // Keep the unreadable file: the next save would otherwise overwrite every preset.
+            try { File.Copy(SettingsPath, $"{SettingsPath}.unreadable-{DateTime.Now:yyyyMMdd-HHmmss}", overwrite: true); }
+            catch { }
+            Diagnostics.Event($"Settings could not be read, starting with defaults: {ex.Message}");
             return new AppSettings();
         }
     }
@@ -42,6 +46,10 @@ public class SettingsService
     {
         Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
         var json = JsonSerializer.Serialize(settings, JsonOptions);
-        File.WriteAllText(SettingsPath, json);
+
+        // Write a temp file and swap it in, so a crash mid-write can't leave a truncated settings.json.
+        var tempPath = SettingsPath + ".tmp";
+        File.WriteAllText(tempPath, json);
+        File.Move(tempPath, SettingsPath, overwrite: true);
     }
 }

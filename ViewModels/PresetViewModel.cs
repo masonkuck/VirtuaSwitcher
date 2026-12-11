@@ -98,10 +98,23 @@ public partial class PresetViewModel : ObservableObject
     partial void OnSelectedAudioDeviceChanged(AudioDeviceOption? value)
     {
         if (_refreshingAudio) return;
-        if (value?.Id == _preset.AudioDeviceId) return;
 
-        _preset.AudioDeviceId   = value?.Id;
+        // The ComboBox pushes null when its items change under it (e.g. switching presets in the
+        // detail pane), which must not erase the saved device. Clearing goes through ClearAudioDevice.
+        if (value is null) return;
+        if (value.Id == _preset.AudioDeviceId) return;
+
+        _preset.AudioDeviceId   = value.Id;
         _preset.AudioDeviceName = value?.Name;
+        RequestSave?.Invoke();
+    }
+
+    /// <summary>Removes the preset's audio device (the Clear button).</summary>
+    public void ClearAudioDevice()
+    {
+        _preset.AudioDeviceId   = null;
+        _preset.AudioDeviceName = null;
+        RefreshAudioDevices();
         RequestSave?.Invoke();
     }
 

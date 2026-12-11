@@ -102,7 +102,17 @@ public partial class AudioService
                 {
                     Marshal.ThrowExceptionForHR(collection.Item(i, out device));
                     Marshal.ThrowExceptionForHR(device.GetId(out var realId));
-                    endpoints.Add(new Endpoint(realId, ToPresetId(realId), ReadFriendlyName(device)));
+
+                    // One endpoint with an unreadable property store must not hide all the others.
+                    string name;
+                    try { name = ReadFriendlyName(device); }
+                    catch { name = "Unknown audio device"; }
+
+                    endpoints.Add(new Endpoint(realId, ToPresetId(realId), name));
+                }
+                catch (Exception ex) when (ex is COMException or InvalidCastException)
+                {
+                    // Skip a device that vanished or failed mid-enumeration.
                 }
                 finally
                 {

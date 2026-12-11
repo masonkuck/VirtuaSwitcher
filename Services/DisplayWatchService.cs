@@ -86,6 +86,25 @@ public class DisplayWatchService : IDisposable
         // A restore already in flight will settle this change via its own display-change event.
         if (_restoring) return;
 
+        // A manual apply is in progress: its target isn't current yet, so check again once it's done.
+        if (!_displayService.ApplyGate.Wait(0))
+        {
+            _debounceTimer.Start();
+            return;
+        }
+
+        try
+        {
+            await RestoreIfNeededAsync();
+        }
+        finally
+        {
+            _displayService.ApplyGate.Release();
+        }
+    }
+
+    private async Task RestoreIfNeededAsync()
+    {
         var target = TargetPreset;
         if (!Enabled || target is null || !target.HasTopology)
         {

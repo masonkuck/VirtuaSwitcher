@@ -17,8 +17,6 @@ public partial class MainViewModel : ObservableObject
     private readonly HotkeyService _hotkeyService;
     private readonly DisplayWatchService _displayWatchService;
 
-    private readonly SemaphoreSlim _applyGate = new(1, 1);
-
     private Guid? _lastAppliedPresetId;
 
     public ObservableCollection<PresetViewModel> Presets { get; } = [];
@@ -107,7 +105,9 @@ public partial class MainViewModel : ObservableObject
         if (vm is null) return;
 
         // Applies run off the UI thread, so a quick double hotkey press must queue, not overlap.
-        await _applyGate.WaitAsync();
+        // The gate is shared with auto-restore so the two never change displays at the same time.
+        var gate = _displayService.ApplyGate;
+        await gate.WaitAsync();
         try
         {
             var model = vm.GetModel();
@@ -140,7 +140,7 @@ public partial class MainViewModel : ObservableObject
         }
         finally
         {
-            _applyGate.Release();
+            gate.Release();
         }
     }
 
@@ -206,6 +206,12 @@ public partial class MainViewModel : ObservableObject
         return vm;
     }
 
+    partial void OnSelectedPresetChanged(PresetViewModel? value)
+    {
+        // Show the devices connected now, not the ones from when the app started.
+        value?.RefreshAudioDevices();
+    }
+
     private void Save()
     {
         var settings = new AppSettings
@@ -215,6 +221,16 @@ public partial class MainViewModel : ObservableObject
             LastAppliedPresetId = _lastAppliedPresetId,
             Presets = [..Presets.Select(p => p.GetModel())]
         };
-        _settingsService.Save(settings);
+
+        // A failed save (file briefly locked by antivirus or sync) must not abort an apply or startup.
+        try
+        {
+            _settingsService.Save(settings);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Event($"Settings save failed: {ex.Message}");
+            StatusMessage = $"Couldn't save settings: {ex.Message}";
+        }
     }
 }
