@@ -165,6 +165,21 @@ public partial class MainViewModel : ObservableObject
             await ApplyPresetAsync(vm);
     }
 
+    /// <summary>Moves a preset to a new position while it is being dragged (not saved yet).</summary>
+    public void MovePreset(PresetViewModel vm, int newIndex)
+    {
+        int oldIndex = Presets.IndexOf(vm);
+        if (oldIndex < 0 || newIndex < 0 || newIndex >= Presets.Count || oldIndex == newIndex) return;
+        Presets.Move(oldIndex, newIndex);
+    }
+
+    /// <summary>Saves the preset order after a drag and rebuilds the tray menu to match.</summary>
+    public void CommitPresetOrder()
+    {
+        Save();
+        PresetsChanged?.Invoke();
+    }
+
     public void SavePreset(PresetViewModel vm)
     {
         vm.CommitChanges();
